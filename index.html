@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Carousel Studio</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700;900&family=Gothic+A1:wght@400;500;700;900&family=Nanum+Myeongjo:wght@400;700;800&family=Black+Han+Sans&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+html,body,#root{height:100%;margin:0;background:#0a0a0a;font-family:system-ui,sans-serif}
+.app-dark{--bg:#0a0a0a;--stage:#161616;--surface:#262626;--surface-2:#3f3f3f;--border:#3f3f3f;--divider:#242424;--border-strong:#525252;--text:#e5e5e5;--text-strong:#ffffff;--muted:#a3a3a3;--faint:#737373;--field-text:#f5f5f5;--pill-bg:#e5e5e5;--pill-fg:#171717;--thumb-label:#171717}
+.app-light{--bg:#f4f4f5;--stage:#e6e6e8;--surface:#ffffff;--surface-2:#e4e4e7;--border:#d4d4d8;--divider:#e7e7ea;--border-strong:#a1a1aa;--text:#27272a;--text-strong:#09090b;--muted:#52525b;--faint:#71717a;--field-text:#18181b;--pill-bg:#27272a;--pill-fg:#ffffff;--thumb-label:#ededf0}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect } = React;
+
+const W = 1080, H = 1350;
+const uid = () => Math.random().toString(36).slice(2, 9);
+const FONTS = ["IBM Plex Sans KR", "Pretendard", "Noto Sans KR", "Gothic A1", "Nanum Myeongjo", "Black Han Sans"];
+
+function gradCoords(angle) {
+  const rad = (angle * Math.PI) / 180;
+  const dx = Math.sin(rad), dy = -Math.cos(rad);
+  const len = Math.abs(dx) * W + Math.abs(dy) * H;
+  const cx = W / 2, cy = H / 2;
+  return [cx - dx * len / 2, cy - dy * len / 2, cx + dx * len / 2, cy + dy * len / 2];
+}
+function hexA(hex, a) {
+  let h = (hex || "#000000").replace("#", "");
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+const GRAD = { top: "#0B3D91", bottom: "#400800", angle: 180 };
+const mkBlock = (text, o = {}) => ({ id: uid(), text, x: 90, y: 96, fontSize: 44.2, lineHeight: 76, ls: -0.6, color: "#FFFFFF", weight: 400, align: "left", font: "IBM Plex Sans KR", locked: false, ...o });
+const mkContentBG = () => ({ type: "gradient", grad: { ...GRAD }, image: { src: null, scale: 1, x: 0, y: 0 }, saturation: 100, brightness: 100 });
+
+const COVER_TITLE = "우리가 ‘우리’가 될 수 있는 곳,\n볼드 무브 시즌2";
+const COVER_SUB = "BOLD MOVE Community 2nd Season";
+const S2 = "언젠가 예스24를 구경하다가 신간 팝업에서\n‘필연적 혼자의 시대’라는 제목의 책을 한참\n바라봤습니다. 어쩌다가 혼자 사는 시대\n앞에 ‘필연적’이라는 단어가 붙게 됐을까.\n\n나는 언제부터 혼자서 일하고, 혼자서 밥 먹고,\n혼자서 하루를 꾸리는 걸 당연하게 여겼을까.\n마음에 탄산이 토도독 터지듯 이런저런\n생각이 떠올랐습니다. 그러다가 문득 떠올랐습니다.\n\n지금은 ‘마음 편하게 모일 수 있는’\n기회 자체가 사라져서 그런 것 아닌가, 싶더라고요.";
+const S3 = "우리가 커뮤니티라고 하는 많은 곳들도,\n순수하게 친해지고 연결되는 것보다\n서로에게 무언가를 얻기 위해서,\n특정한 목적을 위해서 만들어집니다.\n\n굳이 말하지 않아도 비언어적으로\n서로의 가치를 재는, 보이지 않는 측량의 자리.\n인간관계의 대부분이 그런 자리가 되어서\n더 피로감을 느끼는 걸지도 모르겠습니다.\n\n그렇기에 볼드 무브 현장에서 행사를 준비하고,\n강의와 발표 내용을 기록하고, 참여한 분들의\n목소리를 들어보면 들을수록 신기합니다.\n여긴 안 그렇거든요.";
+const S4 = "30년 가까이 장애 학생들의 꿈과 진로를\n함께 고민해 온 ‘드림 메이커.’\n대학교에 장애인 특별전형 1호로 입학해\n20년 넘게 장애의 개념을 알리는 중인 전문가.\n접근성과 디자인에 진심인 대학원생.\n팔로워 1.2만 명이 넘는 ‘로봇다리’ 크리에이터.\n\n함께 모일 가능성이 한없이 낮고,\n함께할 접점도 만들기 어려운 사람들이\n볼드 무브라는 이름만을 보고 모였습니다.\n어색함도 잠시 빠르게 가까워지고,\n감탄할 정도의 접근성 아이디어들을\n기획하는 모습을 보며 저는 더욱 놀랐습니다.";
+const S5 = "행사 시작 전, 이번 볼드 무브에 참여한\n분과 인터뷰를 하게 됐는데요. 12분 남짓한\n대화 동안 제가 전혀 상상해본 적 없었던\n사람의 삶과 관점에 위로를 받고 힘을 얻었습니다.\n특히 이 대목이 저는 깊이 남았습니다.\n\n“장애인 고등학생들의 진로상담을 돕다 보면,\n스스로에 대한 기대치가 너무 낮아서 속상할 때가\n많습니다. 언젠가 스포츠 마케터를 꿈꾸는 친구가\n있었는데, 휠체어를 타는 자기가 가능할지 모르겠다\n고 하더라고요. 어머님도 힘들 것 같다고 하셨고요.\n그래서 제가 한 마디 했습니다.\n\n네 존재가 곧 명함이다.”";
+const S6 = "이런 이야기들이 볼드 무브에서는\n끊임없이 나옵니다. 서로를 미리 판단하지 않고,\n쓸모를 재는 대신 서로 어떻게 협업할 수 있을지\n고민하고 아이디어를 내는 자리거든요.\n\n그런 현장을 보고 기록하며 처음엔 감탄했고,\n나중엔 위안을 얻었습니다. 매번 커뮤니티 활동을\n준비하기 위해 출발할 때마다 더 잘 해야겠다며\n마음을 다잡게 만드는 계기이기도 합니다.\n\n모두가 각자 있는 그대로 이야기할 수 있는 자리.\n그 사람들이 고스란히 모여 우리가 되는 자리.\n볼드 무브는 그래서 특별하고 저에게 소중합니다.";
+
+const initialSlides = [
+  { id: uid(), name: "커버", type: "cover",
+    bg: { type: "image", grad: { ...GRAD }, image: { src: null, scale: 1, x: 0, y: 0 }, saturation: 100, brightness: 100 },
+    overlay: { enabled: true, color: "#000000", opacity: 0.55 },
+    blocks: [ mkBlock(COVER_TITLE, { fontSize: 68, lineHeight: 90, ls: 0, x: 64, y: 1010 }), mkBlock(COVER_SUB, { fontSize: 40, lineHeight: 52, ls: 0, x: 64, y: 1200, color: "#E8EAF0" }) ] },
+  { id: uid(), name: "본문 1", type: "content", bg: mkContentBG(), overlay: { enabled: false, color: "#000000", opacity: 0.5 }, blocks: [mkBlock(S2)] },
+  { id: uid(), name: "본문 2", type: "content", bg: mkContentBG(), overlay: { enabled: false, color: "#000000", opacity: 0.5 }, blocks: [mkBlock(S3)] },
+  { id: uid(), name: "본문 3", type: "content", bg: mkContentBG(), overlay: { enabled: false, color: "#000000", opacity: 0.5 }, blocks: [mkBlock(S4)] },
+  { id: uid(), name: "본문 4", type: "content", bg: mkContentBG(), overlay: { enabled: false, color: "#000000", opacity: 0.5 }, blocks: [mkBlock(S5)] },
+  { id: uid(), name: "본문 5", type: "content", bg: mkContentBG(), overlay: { enabled: false, color: "#000000", opacity: 0.5 }, blocks: [mkBlock(S6)] },
+];
+
+function blockBox(b) {
+  const c = document.createElement("canvas").getContext("2d");
+  c.font = `${b.weight} ${b.fontSize}px "${b.font}"`;
+  try { c.letterSpacing = `${(b.fontSize * b.ls / 100).toFixed(3)}px`; } catch (e) {}
+  const w = Math.max.apply(null, b.text.split("\n").map((l) => c.measureText(l).width));
+  const h = b.text.split("\n").length * b.lineHeight;
+  const left = b.align === "center" ? b.x - w / 2 : b.align === "right" ? b.x - w : b.x;
+  return { left, top: b.y, w, h };
+}
+
+function renderSlide(canvas, slide, imgMap, opts) {
+  opts = opts || {};
+  const gridSize = opts.gridSize || 60;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, W, H);
+  const off = document.createElement("canvas"); off.width = W; off.height = H;
+  const o = off.getContext("2d");
+  if (slide.bg.type === "gradient") {
+    const c = gradCoords(slide.bg.grad.angle);
+    const g = o.createLinearGradient(c[0], c[1], c[2], c[3]);
+    g.addColorStop(0, slide.bg.grad.top); g.addColorStop(1, slide.bg.grad.bottom);
+    o.fillStyle = g; o.fillRect(0, 0, W, H);
+  } else {
+    o.fillStyle = "#0a0a0a"; o.fillRect(0, 0, W, H);
+    const img = imgMap[slide.id];
+    if (img) {
+      const base = Math.max(W / img.width, H / img.height);
+      const s = base * slide.bg.image.scale;
+      const iw = img.width * s, ih = img.height * s;
+      o.drawImage(img, (W - iw) / 2 + slide.bg.image.x, (H - ih) / 2 + slide.bg.image.y, iw, ih);
+    }
+  }
+  ctx.save();
+  ctx.filter = `saturate(${slide.bg.saturation}%) brightness(${slide.bg.brightness}%)`;
+  ctx.drawImage(off, 0, 0); ctx.restore();
+  if (slide.overlay && slide.overlay.enabled) {
+    const og = ctx.createLinearGradient(0, 0, 0, H);
+    og.addColorStop(0, hexA(slide.overlay.color, 0));
+    og.addColorStop(0.45, hexA(slide.overlay.color, 0));
+    og.addColorStop(1, hexA(slide.overlay.color, slide.overlay.opacity));
+    ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
+  }
+  slide.blocks.forEach((b) => {
+    ctx.save();
+    ctx.fillStyle = b.color; ctx.textBaseline = "top"; ctx.textAlign = b.align;
+    ctx.font = `${b.weight} ${b.fontSize}px "${b.font}"`;
+    try { ctx.letterSpacing = `${(b.fontSize * b.ls / 100).toFixed(3)}px`; } catch (e) {}
+    b.text.split("\n").forEach((ln, i) => ctx.fillText(ln, b.x, b.y + i * b.lineHeight));
+    ctx.restore();
+  });
+  const lg = imgMap["__logo__"];
+  if (opts.logo && opts.logo.show && lg) {
+    const dw = 220 * opts.logo.scale, dh = dw * (lg.height / lg.width);
+    ctx.save(); ctx.globalAlpha = opts.logo.opacity; ctx.drawImage(lg, opts.logo.x, opts.logo.y, dw, dh); ctx.restore();
+  }
+  if (opts.grid) {
+    ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += gridSize) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += gridSize) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (opts.selIndex != null && slide.blocks[opts.selIndex]) {
+    const bx = blockBox(slide.blocks[opts.selIndex]);
+    ctx.save(); ctx.strokeStyle = "rgba(255,80,80,0.95)"; ctx.lineWidth = 2; ctx.setLineDash([9, 6]);
+    ctx.strokeRect(bx.left - 8, bx.top - 8, bx.w + 16, bx.h + 16); ctx.restore();
+  }
+  if (opts.guides && (opts.guides.vx || opts.guides.hy)) {
+    ctx.save(); ctx.strokeStyle = "rgba(255,60,95,0.95)"; ctx.lineWidth = 2; ctx.setLineDash([]);
+    if (opts.guides.vx) { ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke(); }
+    if (opts.guides.hy) { ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+
+function Row({ label, children }) {
+  return <div className="flex items-center gap-2 mb-2"><span className="text-[11px] text-[var(--muted)] w-[88px] shrink-0">{label}</span>{children}</div>;
+}
+function Num({ value, onChange, step = 1, w = "w-[70px]" }) {
+  return <input type="number" step={step} value={value} onChange={(e) => onChange(parseFloat(e.target.value))} className={`${w} bg-[var(--surface)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--field-text)]`} />;
+}
+function ColorIn({ value, onChange }) {
+  return <div className="flex items-center gap-1.5">
+    <input type="color" value={value} onChange={(e) => onChange(e.target.value)} className="w-7 h-7 rounded bg-transparent border border-[var(--border)] cursor-pointer" />
+    <input value={value} onChange={(e) => onChange(e.target.value)} className="w-[84px] bg-[var(--surface)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--field-text)]" />
+  </div>;
+}
+function SliderRow({ label, value, min, max, step = 1, onChange }) {
+  return <Row label={`${label} ${value}`}><input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(parseFloat(e.target.value))} className="flex-1 accent-red-500" /></Row>;
+}
+function Thumb({ slide, imgMap, ready, tick, logo }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) renderSlide(ref.current, slide, imgMap, { grid: false, logo }); }, [slide, ready, tick, logo]);
+  return <canvas ref={ref} width={W} height={H} className="w-full block bg-[var(--surface)]" style={{ height: "auto" }} />;
+}
+
+function App() {
+  const [slides, setSlides] = useState(initialSlides);
+  const [cur, setCur] = useState(0);
+  const [selBlock, setSelBlock] = useState(0);
+  const [fontReady, setFontReady] = useState(false);
+  const [showGrid, setShowGrid] = useState(false);
+  const [gridSize, setGridSize] = useState(60);
+  const [snap, setSnap] = useState(true);
+  const [tick, setTick] = useState(0);
+  const [clip, setClip] = useState(null);
+  const [logo, setLogo] = useState({ src: null, x: 60, y: 1235, scale: 0.6, opacity: 1, show: false });
+  const [dragOver, setDragOver] = useState(false);
+  const [logoDragOver, setLogoDragOver] = useState(false);
+  const [guides, setGuides] = useState({ vx: false, hy: false });
+  const [theme, setTheme] = useState(() => (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"));
+  const imgMap = useRef({});
+  const previewRef = useRef(null);
+  const drag = useRef(null);
+  const fileRef = useRef(null);
+  const logoRef = useRef(null);
+  const projRef = useRef(null);
+  const slide = slides[cur];
+
+  useEffect(() => { document.body.style.background = theme === "dark" ? "#0a0a0a" : "#f4f4f5"; }, [theme]);
+
+  useEffect(() => {
+    Promise.all([
+      document.fonts.load('400 44px "IBM Plex Sans KR"'),
+      document.fonts.load('400 44px "Pretendard"'),
+      document.fonts.load('400 44px "Noto Sans KR"'),
+      document.fonts.load('400 44px "Gothic A1"'),
+      document.fonts.load('400 44px "Nanum Myeongjo"'),
+      document.fonts.load('400 44px "Black Han Sans"'),
+    ]).then(() => document.fonts.ready).then(() => setFontReady(true)).catch(() => setFontReady(true));
+  }, []);
+
+  useEffect(() => {
+    const prevent = (e) => e.preventDefault();
+    window.addEventListener("dragover", prevent);
+    window.addEventListener("drop", prevent);
+    return () => { window.removeEventListener("dragover", prevent); window.removeEventListener("drop", prevent); };
+  }, []);
+
+  useEffect(() => {
+    slides.forEach((s) => {
+      const src = s.bg && s.bg.image && s.bg.image.src;
+      if (s.bg.type === "image" && src && (!imgMap.current[s.id] || imgMap.current[s.id]._src !== src)) {
+        const im = new Image(); im.onload = () => { im._src = src; imgMap.current[s.id] = im; setTick((t) => t + 1); }; im.src = src;
+      }
+      if (s.bg.type !== "image") delete imgMap.current[s.id];
+    });
+  }, [slides]);
+
+  useEffect(() => {
+    if (logo.src && (!imgMap.current["__logo__"] || imgMap.current["__logo__"]._src !== logo.src)) {
+      const im = new Image(); im.onload = () => { im._src = logo.src; imgMap.current["__logo__"] = im; setTick((t) => t + 1); }; im.src = logo.src;
+    }
+    if (!logo.src) delete imgMap.current["__logo__"];
+  }, [logo.src]);
+
+  useEffect(() => { if (previewRef.current) renderSlide(previewRef.current, slide, imgMap.current, { grid: showGrid, gridSize, logo, selIndex: selBlock, guides }); }, [slide, fontReady, showGrid, gridSize, logo, selBlock, tick, guides]);
+
+  const update = (fn) => setSlides((prev) => prev.map((s, i) => (i === cur ? fn(structuredClone(s)) : s)));
+  const updBlock = (fn) => update((s) => { s.blocks[selBlock] = fn(s.blocks[selBlock]); return s; });
+
+  const addSlide = (type) => {
+    const ns = type === "cover"
+      ? { id: uid(), name: "커버", type: "cover", bg: { type: "image", grad: { ...GRAD }, image: { src: null, scale: 1, x: 0, y: 0 }, saturation: 100, brightness: 100 }, overlay: { enabled: true, color: "#000000", opacity: 0.55 }, blocks: [mkBlock("제목을 입력", { fontSize: 68, lineHeight: 90, ls: 0, x: 64, y: 1010 })] }
+      : { id: uid(), name: "본문", type: "content", bg: mkContentBG(), overlay: { enabled: false, color: "#000000", opacity: 0.5 }, blocks: [mkBlock("본문을 입력")] };
+    setSlides((p) => { const a = [...p]; a.splice(cur + 1, 0, ns); return a; }); setCur(cur + 1); setSelBlock(0);
+  };
+  const dupSlide = () => { setSlides((p) => { const a = [...p]; a.splice(cur + 1, 0, { ...structuredClone(p[cur]), id: uid() }); return a; }); setCur(cur + 1); };
+  const delSlide = () => { if (slides.length <= 1) return; setSlides((p) => p.filter((_, i) => i !== cur)); setCur(Math.max(0, cur - 1)); setSelBlock(0); };
+  const move = (d) => { const j = cur + d; if (j < 0 || j >= slides.length) return; setSlides((p) => { const a = [...p]; const t = a[cur]; a[cur] = a[j]; a[j] = t; return a; }); setCur(j); };
+
+  const copyStyle = () => { const b = slide.blocks[selBlock]; setClip({ fontSize: b.fontSize, lineHeight: b.lineHeight, ls: b.ls, color: b.color, weight: b.weight, align: b.align, font: b.font }); };
+  const pasteStyle = () => { if (clip) updBlock((b) => ({ ...b, ...clip })); };
+  const applyAllContent = () => { if (!clip) return; setSlides((p) => p.map((s) => s.type === "content" ? { ...s, blocks: s.blocks.map((b) => ({ ...b, ...clip })) } : s)); };
+
+  const setBgFromFile = (f) => { if (!f || !f.type || f.type.indexOf("image") !== 0) return; const r = new FileReader(); r.onload = () => update((s) => { s.bg.type = "image"; s.bg.image.src = r.result; return s; }); r.readAsDataURL(f); };
+  const setLogoFromFile = (f) => { if (!f || !f.type || f.type.indexOf("image") !== 0) return; const r = new FileReader(); r.onload = () => setLogo((l) => ({ ...l, src: r.result, show: true })); r.readAsDataURL(f); };
+  const onUpload = (e) => { setBgFromFile(e.target.files && e.target.files[0]); e.target.value = ""; };
+  const onLogo = (e) => { setLogoFromFile(e.target.files && e.target.files[0]); e.target.value = ""; };
+  const onStageDrop = (e) => { e.preventDefault(); setDragOver(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; setBgFromFile(f); };
+  const onLogoDrop = (e) => { e.preventDefault(); setLogoDragOver(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; setLogoFromFile(f); };
+
+  const exportOne = (i) => {
+    if (i == null) i = cur;
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    renderSlide(c, slides[i], imgMap.current, { grid: false, logo });
+    c.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `carousel-${String(i + 1).padStart(2, "0")}.png`; a.click(); });
+  };
+  const exportAll = () => slides.forEach((_, i) => setTimeout(() => exportOne(i), i * 350));
+  const saveProj = () => { const blob = new Blob([JSON.stringify({ slides, logo }, null, 2)], { type: "application/json" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "carousel-project.json"; a.click(); };
+  const loadProj = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); const ss = Array.isArray(d) ? d : d.slides; if (ss) { setSlides(ss); setCur(0); setSelBlock(0); if (d.logo) setLogo(d.logo); } } catch (err) {} }; r.readAsText(f); e.target.value = ""; };
+
+  const ptToCanvas = (e) => { const r = previewRef.current.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+  const onDown = (e) => {
+    const p = ptToCanvas(e);
+    const lg = imgMap.current["__logo__"];
+    if (logo.show && lg) {
+      const dw = 220 * logo.scale, dh = dw * (lg.height / lg.width);
+      if (p.x >= logo.x - 12 && p.x <= logo.x + dw + 12 && p.y >= logo.y - 12 && p.y <= logo.y + dh + 12) { drag.current = { type: "logo", dx: p.x - logo.x, dy: p.y - logo.y, dw, dh }; return; }
+    }
+    for (let i = slide.blocks.length - 1; i >= 0; i--) {
+      const b = slide.blocks[i]; if (b.locked) continue;
+      const bx = blockBox(b);
+      if (p.x >= bx.left - 10 && p.x <= bx.left + bx.w + 10 && p.y >= b.y - 10 && p.y <= b.y + bx.h + 10) { setSelBlock(i); drag.current = { type: "block", i, dx: p.x - b.x, dy: p.y - b.y }; return; }
+    }
+  };
+  const onMove = (e) => {
+    if (!drag.current) return;
+    const p = ptToCanvas(e); const d = drag.current; const TH = 18;
+    let nx = Math.round(p.x - d.dx), ny = Math.round(p.y - d.dy);
+    if (snap) { nx = Math.round(nx / gridSize) * gridSize; ny = Math.round(ny / gridSize) * gridSize; }
+    let vx = false, hy = false;
+    if (d.type === "logo") {
+      const cx = nx + d.dw / 2, cy = ny + d.dh / 2;
+      if (Math.abs(cx - W / 2) < TH) { nx += (W / 2 - cx); vx = true; }
+      if (Math.abs(cy - H / 2) < TH) { ny += (H / 2 - cy); hy = true; }
+      setLogo((l) => ({ ...l, x: Math.round(nx), y: Math.round(ny) }));
+    } else {
+      const bb = blockBox({ ...slide.blocks[d.i], x: nx, y: ny });
+      const cx = bb.left + bb.w / 2, cy = ny + bb.h / 2;
+      if (Math.abs(cx - W / 2) < TH) { nx += (W / 2 - cx); vx = true; }
+      if (Math.abs(cy - H / 2) < TH) { ny += (H / 2 - cy); hy = true; }
+      update((s) => { s.blocks[d.i].x = Math.round(nx); s.blocks[d.i].y = Math.round(ny); return s; });
+    }
+    setGuides({ vx, hy });
+  };
+  const onUp = () => { drag.current = null; setGuides({ vx: false, hy: false }); };
+
+  const b = slide.blocks[selBlock] || slide.blocks[0];
+  const segActive = "bg-[var(--pill-bg)] text-[var(--pill-fg)]";
+  const segIdle = "bg-[var(--surface)] text-[var(--muted)]";
+
+  return (
+    <div className={`app-${theme} w-full h-screen flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors`}>
+      <div className="flex items-center gap-2 px-4 py-2.5 border-b border-[var(--divider)] shrink-0">
+        <span className="font-semibold text-sm tracking-tight text-[var(--text-strong)]">Carousel Studio</span>
+        <span className="text-[11px] text-[var(--faint)]">1080 × 1350</span>
+        <div className="flex-1" />
+        <button onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))} className="text-xs px-2.5 py-1.5 rounded border border-[var(--border)] text-[var(--muted)]">{theme === "dark" ? "☀ 라이트" : "☾ 다크"}</button>
+        <button onClick={() => setShowGrid((g) => !g)} className={`text-xs px-2.5 py-1.5 rounded border ${showGrid ? "bg-[var(--surface-2)] border-[var(--border-strong)] text-[var(--text-strong)]" : "border-[var(--border)] text-[var(--muted)]"}`}>그리드</button>
+        <label className="text-[11px] text-[var(--muted)] flex items-center gap-1">격자<input type="number" value={gridSize} min="10" max="200" onChange={(e) => setGridSize(parseInt(e.target.value) || 10)} className="w-[52px] bg-[var(--surface)] border border-[var(--border)] rounded px-1.5 py-1 text-xs text-[var(--field-text)]" /></label>
+        <button onClick={() => setSnap((s) => !s)} className={`text-xs px-2.5 py-1.5 rounded border ${snap ? "bg-[var(--surface-2)] border-[var(--border-strong)] text-[var(--text-strong)]" : "border-[var(--border)] text-[var(--muted)]"}`}>스냅</button>
+        <button onClick={saveProj} className="text-xs px-2.5 py-1.5 rounded border border-[var(--border)] text-[var(--muted)]">저장</button>
+        <button onClick={() => projRef.current.click()} className="text-xs px-2.5 py-1.5 rounded border border-[var(--border)] text-[var(--muted)]">불러오기</button>
+        <input ref={projRef} type="file" accept="application/json" onChange={loadProj} className="hidden" />
+        <button onClick={() => exportOne()} className="text-xs px-2.5 py-1.5 rounded bg-[var(--pill-bg)] text-[var(--pill-fg)] font-medium">↓ 이 슬라이드</button>
+        <button onClick={exportAll} className="text-xs px-2.5 py-1.5 rounded bg-red-600 text-white font-medium">↓ 전체 PNG</button>
+      </div>
+      <div className="flex-1 flex min-h-0">
+        <div className="w-[150px] border-r border-[var(--divider)] flex flex-col shrink-0">
+          <div className="flex-1 overflow-y-auto p-2 space-y-2">
+            {slides.map((s, i) => (
+              <button key={s.id} onClick={() => { setCur(i); setSelBlock(0); }} className={`w-full rounded overflow-hidden border-2 ${i === cur ? "border-red-500" : "border-[var(--border)]"}`}>
+                <Thumb slide={s} imgMap={imgMap.current} ready={fontReady} tick={tick} logo={logo} />
+                <div className="text-[10px] text-left px-1.5 py-1 text-[var(--muted)] bg-[var(--thumb-label)]">{i + 1}. {s.name}</div>
+              </button>
+            ))}
+          </div>
+          <div className="p-2 border-t border-[var(--divider)] grid grid-cols-2 gap-1.5">
+            <button onClick={() => addSlide("content")} className="text-[11px] py-1.5 rounded bg-[var(--surface)] text-[var(--text)]">＋ 본문</button>
+            <button onClick={() => addSlide("cover")} className="text-[11px] py-1.5 rounded bg-[var(--surface)] text-[var(--text)]">＋ 커버</button>
+            <button onClick={dupSlide} className="text-[11px] py-1.5 rounded bg-[var(--surface)] text-[var(--text)]">복제</button>
+            <button onClick={delSlide} className="text-[11px] py-1.5 rounded bg-[var(--surface)] text-red-400">삭제</button>
+            <button onClick={() => move(-1)} className="text-[11px] py-1.5 rounded bg-[var(--surface)] text-[var(--text)]">↑ 위로</button>
+            <button onClick={() => move(1)} className="text-[11px] py-1.5 rounded bg-[var(--surface)] text-[var(--text)]">↓ 아래로</button>
+          </div>
+        </div>
+        <div className="flex-1 flex items-center justify-center p-6 overflow-auto bg-[var(--stage)] relative"
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={(e) => { if (e.currentTarget === e.target) setDragOver(false); }}
+          onDrop={onStageDrop}>
+          <canvas ref={previewRef} width={W} height={H} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}
+            className="rounded-lg shadow-2xl cursor-move" style={{ width: "min(420px, 32vw)", height: "auto", touchAction: "none" }} />
+          {dragOver && (
+            <div className="absolute inset-4 rounded-xl border-2 border-dashed border-red-400 bg-black/50 flex items-center justify-center pointer-events-none">
+              <div className="text-sm text-[var(--text)] font-medium px-4 py-2 rounded bg-[var(--surface)] border border-red-400/60">이미지를 놓으면 이 슬라이드 배경으로 적용돼</div>
+            </div>
+          )}
+        </div>
+        <div className="w-[300px] border-l border-[var(--divider)] overflow-y-auto p-3 shrink-0 text-xs">
+          <div className="mb-4">
+            <div className="mb-2 text-[var(--text)] font-medium">배경</div>
+            <Row label="유형">
+              <div className="flex rounded overflow-hidden border border-[var(--border)]">
+                {["gradient", "image"].map((t) => <button key={t} onClick={() => update((s) => { s.bg.type = t; return s; })} className={`px-3 py-1 ${slide.bg.type === t ? segActive : segIdle}`}>{t === "gradient" ? "그라데이션" : "이미지"}</button>)}
+              </div>
+            </Row>
+            {slide.bg.type === "gradient" ? (
+              <React.Fragment>
+                <Row label="상단 색"><ColorIn value={slide.bg.grad.top} onChange={(v) => update((s) => { s.bg.grad.top = v; return s; })} /></Row>
+                <Row label="하단 색"><ColorIn value={slide.bg.grad.bottom} onChange={(v) => update((s) => { s.bg.grad.bottom = v; return s; })} /></Row>
+                <SliderRow label="각도" value={slide.bg.grad.angle} min={0} max={360} onChange={(v) => update((s) => { s.bg.grad.angle = v; return s; })} />
+              </React.Fragment>
+            ) : (
+              <React.Fragment>
+                <Row label="이미지"><button onClick={() => fileRef.current.click()} className="px-2.5 py-1 rounded bg-[var(--surface)] border border-[var(--border)]">파일 선택</button>
+                  <span className="text-[var(--faint)] text-[10px]">· 캔버스에 드래그도 가능</span>
+                  <input ref={fileRef} type="file" accept="image/*" onChange={onUpload} className="hidden" /></Row>
+                <SliderRow label="확대" value={slide.bg.image.scale} min={0.3} max={3} step={0.01} onChange={(v) => update((s) => { s.bg.image.scale = v; return s; })} />
+                <SliderRow label="좌우" value={slide.bg.image.x} min={-800} max={800} onChange={(v) => update((s) => { s.bg.image.x = v; return s; })} />
+                <SliderRow label="상하" value={slide.bg.image.y} min={-800} max={800} onChange={(v) => update((s) => { s.bg.image.y = v; return s; })} />
+              </React.Fragment>
+            )}
+            <SliderRow label="명도" value={slide.bg.brightness} min={20} max={180} onChange={(v) => update((s) => { s.bg.brightness = v; return s; })} />
+            <SliderRow label="채도" value={slide.bg.saturation} min={0} max={200} onChange={(v) => update((s) => { s.bg.saturation = v; return s; })} />
+            <Row label="오버레이">
+              <input type="checkbox" checked={slide.overlay.enabled} onChange={(e) => update((s) => { s.overlay.enabled = e.target.checked; return s; })} className="accent-red-500" />
+              <span className="text-[var(--faint)] text-[10px]">하단 어둡게(가독성)</span>
+            </Row>
+            {slide.overlay.enabled && <SliderRow label="농도" value={slide.overlay.opacity} min={0} max={1} step={0.05} onChange={(v) => update((s) => { s.overlay.opacity = v; return s; })} />}
+          </div>
+
+          <div className="border-t border-[var(--divider)] pt-3">
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-[var(--text)] font-medium">텍스트</div>
+              <button onClick={() => update((s) => { s.blocks.push(mkBlock("새 텍스트")); return s; })} className="text-[11px] px-2 py-0.5 rounded bg-[var(--surface)]">＋ 블록</button>
+            </div>
+            <div className="flex gap-1 mb-2 flex-wrap">
+              {slide.blocks.map((bl, i) => <button key={bl.id} onClick={() => setSelBlock(i)} className={`px-2 py-0.5 rounded text-[10px] ${i === selBlock ? "bg-red-600 text-white" : segIdle}`}>블록 {i + 1}{bl.locked ? " ·고정" : ""}</button>)}
+            </div>
+            <textarea value={b.text} onChange={(e) => updBlock((bl) => ({ ...bl, text: e.target.value }))} rows={6} className="w-full bg-[var(--surface)] border border-[var(--border)] rounded p-2 text-xs text-[var(--field-text)] mb-2 leading-relaxed" />
+            <Row label="폰트">
+              <select value={b.font} onChange={(e) => updBlock((bl) => ({ ...bl, font: e.target.value }))} className="flex-1 bg-[var(--surface)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--field-text)]">
+                {FONTS.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </Row>
+            <Row label="폰트 크기"><Num value={b.fontSize} step={0.1} onChange={(v) => updBlock((bl) => ({ ...bl, fontSize: v }))} /></Row>
+            <Row label="행간(px)"><Num value={b.lineHeight} onChange={(v) => updBlock((bl) => ({ ...bl, lineHeight: v }))} /></Row>
+            <Row label="자간(%)"><Num value={b.ls} step={0.1} onChange={(v) => updBlock((bl) => ({ ...bl, ls: v }))} /></Row>
+            <Row label="굵기">
+              <select value={b.weight} onChange={(e) => updBlock((bl) => ({ ...bl, weight: parseInt(e.target.value) }))} className="bg-[var(--surface)] border border-[var(--border)] rounded px-2 py-1 text-xs text-[var(--field-text)]">
+                {[400, 500, 600, 700, 900].map((w) => <option key={w} value={w}>{w}</option>)}
+              </select>
+            </Row>
+            <Row label="정렬">
+              <div className="flex rounded overflow-hidden border border-[var(--border)]">
+                {["left", "center", "right"].map((a) => <button key={a} onClick={() => updBlock((bl) => ({ ...bl, align: a }))} className={`px-2.5 py-1 ${b.align === a ? segActive : segIdle}`}>{a[0].toUpperCase()}</button>)}
+              </div>
+            </Row>
+            <Row label="색상"><ColorIn value={b.color} onChange={(v) => updBlock((bl) => ({ ...bl, color: v }))} /></Row>
+            <Row label="X / Y"><Num value={b.x} w="w-[60px]" onChange={(v) => updBlock((bl) => ({ ...bl, x: v }))} /><Num value={b.y} w="w-[60px]" onChange={(v) => updBlock((bl) => ({ ...bl, y: v }))} /></Row>
+            <Row label="위치 고정">
+              <input type="checkbox" checked={b.locked} onChange={(e) => updBlock((bl) => ({ ...bl, locked: e.target.checked }))} className="accent-red-500" />
+              <span className="text-[var(--faint)] text-[10px]">캔버스에서 드래그 잠금</span>
+            </Row>
+            {slide.blocks.length > 1 && <button onClick={() => update((s) => { s.blocks.splice(selBlock, 1); return s; })} className="text-[11px] text-red-400 mt-1">이 블록 삭제</button>}
+            <div className="border-t border-[var(--divider)] mt-3 pt-3 space-y-1.5">
+              <div className="flex gap-1.5">
+                <button onClick={copyStyle} className="flex-1 text-[11px] py-1.5 rounded bg-[var(--surface)]">스타일 복사</button>
+                <button onClick={pasteStyle} className="flex-1 text-[11px] py-1.5 rounded bg-[var(--surface)]">붙여넣기</button>
+              </div>
+              <button onClick={applyAllContent} className="w-full text-[11px] py-1.5 rounded bg-[var(--surface)] text-[var(--muted)]">복사한 스타일을 모든 본문에 적용</button>
+              {clip && <div className="text-[10px] text-[var(--faint)]">복사됨: {clip.font} / {clip.fontSize}px / 행간 {clip.lineHeight} / 자간 {clip.ls}%</div>}
+            </div>
+          </div>
+
+          <div className={`border-t border-[var(--divider)] mt-3 pt-3 rounded transition ${logoDragOver ? "ring-2 ring-red-400 bg-red-400/5" : ""}`}
+            onDragOver={(e) => { e.preventDefault(); setLogoDragOver(true); }}
+            onDragLeave={() => setLogoDragOver(false)}
+            onDrop={onLogoDrop}>
+            <div className="text-[var(--text)] font-medium mb-2">로고 / 워터마크 <span className="text-[10px] text-[var(--faint)] font-normal">· 여기로 드래그도 가능</span></div>
+            <Row label="PNG"><button onClick={() => logoRef.current.click()} className="px-2.5 py-1 rounded bg-[var(--surface)] border border-[var(--border)]">파일 선택</button>
+              <input ref={logoRef} type="file" accept="image/png,image/*" onChange={onLogo} className="hidden" /></Row>
+            <Row label="표시"><input type="checkbox" checked={logo.show} onChange={(e) => setLogo((l) => ({ ...l, show: e.target.checked }))} className="accent-red-500" /><span className="text-[var(--faint)] text-[10px]">모든 슬라이드</span></Row>
+            <SliderRow label="크기" value={logo.scale} min={0.1} max={3} step={0.05} onChange={(v) => setLogo((l) => ({ ...l, scale: v }))} />
+            <SliderRow label="투명도" value={logo.opacity} min={0.1} max={1} step={0.05} onChange={(v) => setLogo((l) => ({ ...l, opacity: v }))} />
+            <Row label="X / Y"><Num value={logo.x} w="w-[60px]" onChange={(v) => setLogo((l) => ({ ...l, x: v }))} /><Num value={logo.y} w="w-[60px]" onChange={(v) => setLogo((l) => ({ ...l, y: v }))} /></Row>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
